@@ -30,6 +30,8 @@
 	<string>Add a class you choose to your calendar.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Scan the QR code your trainer shows to check in to your session or open a class quiz.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Unlock TIA TMS with Face ID so only you can open your classes.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

@@ -1038,6 +1038,8 @@ struct AccountView: View {
         .accessibilityIdentifier("save-profile")
       }
 
+      SecuritySection()
+
       if !store.demo {
         Section {
           NavigationLink {

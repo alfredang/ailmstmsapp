@@ -34,6 +34,8 @@ struct AdminSignInPage: View {
     let error: String?
     /// Called with the "Remember me" choice: true keeps the Google sign-in on this device.
     let signIn: (_ remember: Bool) -> Void
+    /// Opens the admin screens with sample data, for anyone without an admin account.
+    var tryDemo: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @AppStorage(AdminRemember.enabledKey) private var remember = true
     @AppStorage(AdminRemember.emailKey) private var rememberedEmail = ""
@@ -69,6 +71,17 @@ struct AdminSignInPage: View {
                         Label("Only approved admin accounts can sign in here.", systemImage: "lock.shield")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
+                        if let tryDemo {
+                            Button {
+                                dismiss()
+                                tryDemo()
+                            } label: {
+                                Label("No admin account? Try the admin demo", systemImage: "play.rectangle")
+                                    .font(.footnote.weight(.semibold))
+                            }
+                            .disabled(busy)
+                            .accessibilityIdentifier("admin-demo")
+                        }
                     }
                     .padding(20)
                     .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))

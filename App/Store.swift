@@ -26,6 +26,97 @@ import UserNotifications
   }
   var colorScheme: ColorScheme? { theme == "dark" ? .dark : theme == "light" ? .light : nil }
 
+  // MARK: Sign-in length and Face ID lock
+
+  /// How long a sign-in lasts on this device: 1, 3, 7 or 30 days. See SessionPolicy.
+  @Published var sessionDays = SessionPolicy.days() {
+    didSet { SessionPolicy.setDays(sessionDays) }
+  }
+  var sessionEndsAt: Date? { user == nil || demo ? nil : SessionPolicy.expiresAt() }
+  /// Ask for Face ID when the app opens or comes back. A device setting; it outlives sign-out.
+  @Published private(set) var biometricLock = UserDefaults.standard.bool(forKey: "biometricLock") {
+    didSet { UserDefaults.standard.set(biometricLock, forKey: "biometricLock") }
+  }
+  /// True while the lock screen covers the app.
+  @Published private(set) var locked = false {
+    didSet {
+      guard locked != oldValue else { return }
+      if locked { LockWindow.shared.show(self) } else { LockWindow.shared.hide() }
+    }
+  }
+  /// Offer Face ID once, after the first sign-in on a device that has it.
+  @Published var offerBiometrics = false
+  private var unlocking = false
+  private var autoPrompted = false
+  /// A saved sign-in, or sample mode (so App Review can try the lock without an account).
+  private var lockApplies: Bool { biometricLock && (demo || Keychain.read() != nil) }
+
+  /// Locks the app (at launch with a saved session, and when it goes to the background).
+  func lock() {
+    guard lockApplies, !locked else { return }
+    autoPrompted = false
+    locked = true
+  }
+  /// Asks for Face ID once per lock when the app becomes active; then the button asks.
+  func promptUnlockIfNeeded() async {
+    guard locked, !autoPrompted else { return }
+    autoPrompted = true
+    await unlock()
+  }
+  func unlock() async {
+    guard locked, !unlocking else { return }
+    // A device with no Face ID and no passcode cannot check its owner: do not trap the user.
+    guard Biometrics.canAuthenticate else {
+      locked = false
+      return
+    }
+    unlocking = true
+    defer { unlocking = false }
+    if await Biometrics.authenticate(reason: "Unlock \(Theme.name) to see your classes.") {
+      locked = false
+    }
+  }
+  /// Turning the lock on asks for Face ID first, so it is only on when it works.
+  func setBiometricLock(_ on: Bool) async {
+    if on {
+      guard
+        await Biometrics.authenticate(reason: "Use \(Biometrics.name) to unlock \(Theme.name).")
+      else { return }
+    }
+    biometricLock = on
+    UserDefaults.standard.set(true, forKey: "biometricOffered")
+  }
+  /// After a real sign-in: offer Face ID once if the device has it set up.
+  private func didSignIn() {
+    SessionPolicy.begin()
+    locked = false
+    if !biometricLock && Biometrics.ready
+      && !UserDefaults.standard.bool(forKey: "biometricOffered")
+    {
+      offerBiometrics = true
+    }
+  }
+  /// Signs out when the sign-in has lasted longer than the chosen length. Returns true if it did.
+  @discardableResult func enforceSessionLength() async -> Bool {
+    guard !demo, Keychain.read() != nil else { return false }
+    // A session saved before this setting existed starts its clock now.
+    if SessionPolicy.started() == nil { SessionPolicy.begin() }
+    guard SessionPolicy.isExpired() else { return false }
+    await endSession(
+      message:
+        "You were signed out after \(SessionPolicy.label(sessionDays)). Please sign in again.")
+    return true
+  }
+  /// Ends the session on the server if it can be reached, and always on this device.
+  func endSession(message: String?) async {
+    if !demo, Keychain.read() != nil {
+      try? await Push.shared.unregister()
+      let _: EmptyReply? = try? await API.shared.request("auth/logout", method: "POST")
+    }
+    clear()
+    error = message
+  }
+
   // MARK: Roles
   //
   // The app shows one role at a time. Sign-in opens the sign-in screen's Learner / Trainer
@@ -164,6 +255,7 @@ import UserNotifications
       user = reply.data.user
       role = allowed
       demo = false
+      didSignIn()
       loadLearningProgress()
       await refresh()
       await loadProfile()
@@ -189,6 +281,7 @@ import UserNotifications
     user = reply.data.user
     role = allowed
     demo = false
+    didSignIn()
     loadLearningProgress()
     await refresh()
     await loadProfile()
@@ -223,6 +316,7 @@ import UserNotifications
       user = reply.data.user
       role = allowed
       demo = false
+      didSignIn()
       loadLearningProgress()
       await refresh()
       await loadProfile()
@@ -294,6 +388,9 @@ import UserNotifications
       return
     }
     guard Keychain.read() != nil else { return }
+    if await enforceSessionLength() { return }
+    // Cover the app before anything of the account shows.
+    lock()
     busy = true
     defer { busy = false }
     do {
@@ -307,6 +404,7 @@ import UserNotifications
           for: reply.data.user, chosen: savedLoginRole, announce: false)
       else {
         Keychain.clear()
+        locked = false
         return
       }
       user = reply.data.user
@@ -317,6 +415,7 @@ import UserNotifications
       await updateNotificationStatus()
     } catch {
       Keychain.clear()
+      locked = false
       self.error = "Please sign in again to access your classes."
     }
   }
@@ -373,6 +472,9 @@ import UserNotifications
   }
   func clear() {
     Keychain.clear()
+    SessionPolicy.end()
+    locked = false
+    offerBiometrics = false
     user = nil
     dashboard = Dashboard(courses: [], sessions: [])
     demo = false

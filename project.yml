@@ -8,7 +8,7 @@ settings:
     SWIFT_VERSION: '5.0'
     DEVELOPMENT_TEAM: GU9WTSTX9M
     MARKETING_VERSION: '1.1'
-    CURRENT_PROJECT_VERSION: '12'
+    CURRENT_PROJECT_VERSION: '14'
     CODE_SIGN_STYLE: Automatic
 targets:
   TertiaryLearning:
@@ -39,6 +39,7 @@ targets:
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSCalendarsWriteOnlyAccessUsageDescription: Add a class you choose to your calendar.
         NSCalendarsUsageDescription: Add a class you choose to your calendar.
+        NSFaceIDUsageDescription: Unlock TIA TMS with Face ID so only you can open your classes.
         NSCameraUsageDescription: Scan the QR code your trainer shows to check in to your session or open a class quiz.
   TertiaryLearningTests:
     type: bundle.unit-test

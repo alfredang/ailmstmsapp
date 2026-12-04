@@ -385,3 +385,46 @@ final class PortalStub: URLProtocol {
   override func stopLoading() {}
 
 }
+
+final class SessionPolicyTests: XCTestCase {
+  private func defaults() -> UserDefaults {
+    let name = "session-policy-\(UUID().uuidString)"
+    let d = UserDefaults(suiteName: name)!
+    d.removePersistentDomain(forName: name)
+    return d
+  }
+  func testDefaultIsThirtyDaysAndOnlyKnownChoicesStick() {
+    let d = defaults()
+    XCTAssertEqual(SessionPolicy.days(d), 30)
+    SessionPolicy.setDays(3, d)
+    XCTAssertEqual(SessionPolicy.days(d), 3)
+    SessionPolicy.setDays(5, d)
+    XCTAssertEqual(SessionPolicy.days(d), 30)
+    XCTAssertEqual(SessionPolicy.choices, [1, 3, 7, 30])
+  }
+  func testExpiryFollowsTheChosenLength() {
+    let d = defaults()
+    let start = Date(timeIntervalSince1970: 1_800_000_000)
+    XCTAssertFalse(SessionPolicy.isExpired(now: start, d), "no sign-in recorded")
+    SessionPolicy.begin(at: start, d)
+    for days in SessionPolicy.choices {
+      SessionPolicy.setDays(days, d)
+      let end = start.addingTimeInterval(TimeInterval(days) * 86_400)
+      XCTAssertEqual(SessionPolicy.expiresAt(d), end)
+      XCTAssertFalse(SessionPolicy.isExpired(now: end.addingTimeInterval(-1), d))
+      XCTAssertTrue(SessionPolicy.isExpired(now: end, d))
+    }
+    // Shortening the length applies to the sign-in already running.
+    SessionPolicy.setDays(30, d)
+    let tenDays = start.addingTimeInterval(10 * 86_400)
+    XCTAssertFalse(SessionPolicy.isExpired(now: tenDays, d))
+    SessionPolicy.setDays(7, d)
+    XCTAssertTrue(SessionPolicy.isExpired(now: tenDays, d))
+    SessionPolicy.end(d)
+    XCTAssertNil(SessionPolicy.expiresAt(d))
+  }
+  func testLabels() {
+    XCTAssertEqual(SessionPolicy.label(1), "1 day")
+    XCTAssertEqual(SessionPolicy.label(30), "30 days")
+  }
+}

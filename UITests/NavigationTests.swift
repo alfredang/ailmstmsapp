@@ -283,4 +283,88 @@ final class NavigationTests: XCTestCase {
     app.buttons["quiz-close"].tap()
     XCTAssertTrue(homeHeader("Jamie Lim", timeout: 10))
   }
+
+  /// Sign-in length on the sign-in screen and in Account; Face ID locks the app when it goes
+  /// to the background and unlocks it. Run with the simulator enrolled in Face ID and a host
+  /// loop answering the prompts (see release/STATUS.md, build 13).
+  func testFaceIDLockAndSessionLength() {
+    let length = app.buttons["login-session-length"]
+    XCTAssertTrue(length.waitForExistence(timeout: 15))
+    capture("20-sign-in-stay-signed-in")
+    length.tap()
+    XCTAssertTrue(app.buttons["7 days"].waitForExistence(timeout: 5))
+    app.buttons["7 days"].tap()
+    XCTAssertTrue(length.label.contains("7 days"), length.label)
+
+    app.buttons["demo"].tap()
+    app.buttons["As a learner"].tap()
+    app.buttons["Account"].firstMatch.tap()
+    let picker = reveal(app.buttons["session-length"])
+    XCTAssertTrue(picker.label.contains("7 days"), picker.label)
+    let toggle = reveal(app.switches["biometric-lock"])
+    // Start from off (a device setting that can survive an earlier run).
+    if toggle.value as? String == "1" { toggle.switches.firstMatch.tap() }
+    capture("21-account-sign-in-security")
+    // Turning it on asks for Face ID first; the host loop matches the face.
+    toggle.switches.firstMatch.tap()
+    // First use: iOS asks to allow Face ID for the app.
+    let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    for alertApp in [app, springboard] {
+      let ok = alertApp.alerts.buttons["OK"]
+      if ok.waitForExistence(timeout: 3) { ok.tap() }
+    }
+    let on = NSPredicate(format: "value == '1'")
+    expectation(for: on, evaluatedWith: toggle)
+    waitForExpectations(timeout: 20)
+    capture("22-face-id-on")
+
+    // Going to the background locks the app; coming back asks for Face ID and unlocks.
+    XCUIDevice.shared.press(.home)
+    sleep(2)
+    app.activate()
+    let unlock = app.buttons["unlock"]
+    XCTAssertTrue(unlock.waitForExistence(timeout: 5), "The app did not lock")
+    capture("23-locked")
+    let gone = NSPredicate(format: "exists == false")
+    expectation(for: gone, evaluatedWith: unlock)
+    waitForExpectations(timeout: 30)
+    XCTAssertTrue(app.switches["biometric-lock"].waitForExistence(timeout: 5))
+    capture("24-unlocked")
+
+    // Put the device settings back for the other tests.
+    app.switches["biometric-lock"].switches.firstMatch.tap()
+    reveal(app.buttons["session-length"]).tap()
+    app.buttons["30 days"].tap()
+  }
+
+  /// App Review path (Guideline 2.1(a)): every account type opens from "Try a demo" with sample
+  /// data, and the Admin sign-in page offers the admin demo to anyone without an admin account.
+  func testDemoCoversEveryAccountType() {
+    let demo = app.buttons["demo"]
+    for (role, name) in [("learner", "As a learner"), ("trainer", "As a trainer"),
+                         ("developer", "As a developer"), ("admin", "As an admin")] {
+      XCTAssertTrue(demo.waitForExistence(timeout: 15))
+      demo.tap()
+      app.buttons[name].tap()
+      XCTAssertTrue(
+        app.staticTexts["SAMPLE DATA · \(role.uppercased()) DEMO"].waitForExistence(timeout: 10))
+      if role == "developer" || role == "admin" {
+        app.buttons["Courses"].firstMatch.tap()
+        XCTAssertTrue(
+          app.staticTexts.containing(NSPredicate(format: "label CONTAINS '(sample)'")).firstMatch
+            .waitForExistence(timeout: 10), "No sample courses for \(role)")
+      }
+      capture("30-demo-\(role)")
+      app.buttons["Account"].firstMatch.tap()
+      reveal(app.buttons["Exit demo"]).tap()
+    }
+    // Admin sign-in > "Try the admin demo".
+    XCTAssertTrue(app.buttons["Admin sign-in"].waitForExistence(timeout: 10))
+    app.buttons["Admin sign-in"].tap()
+    let adminDemo = app.buttons["admin-demo"]
+    XCTAssertTrue(adminDemo.waitForExistence(timeout: 5))
+    capture("31-admin-sign-in-demo-link")
+    adminDemo.tap()
+    XCTAssertTrue(app.staticTexts["SAMPLE DATA · ADMIN DEMO"].waitForExistence(timeout: 10))
+  }
 }

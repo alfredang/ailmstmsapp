@@ -12,7 +12,10 @@ import CryptoKit
     WindowGroup {
       RootView().environmentObject(store).tint(Theme.accent)
         .preferredColorScheme(store.user == nil ? .light : store.colorScheme)
-        .task { await store.restore() }
+        .task {
+          await store.restore()
+          await store.promptUnlockIfNeeded()
+        }
         // Quiz QR codes carry a universal link; the camera hands it to the app here.
         .onOpenURL { store.handle(url: $0) }
         .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
@@ -42,7 +45,9 @@ struct RootView: View {
     }
     .sheet(
       item: Binding(
-        get: { store.user != nil && !store.mustChangePassword ? store.pendingQuiz : nil },
+        get: {
+          store.user != nil && !store.mustChangePassword && !store.locked ? store.pendingQuiz : nil
+        },
         set: { store.pendingQuiz = $0 })
     ) { link in
       QuizView(link: link) { store.pendingQuiz = nil }.environmentObject(store)
@@ -57,6 +62,28 @@ struct RootView: View {
       Button("OK", role: .cancel) { store.roleNotice = nil }
     } message: {
       Text(store.roleNotice ?? "")
+    }
+    .alert(
+      "Use \(Biometrics.name)?",
+      isPresented: Binding(
+        get: {
+          store.offerBiometrics && store.user != nil && store.error == nil
+            && store.roleNotice == nil && !store.mustChangePassword
+        },
+        set: { if !$0 { store.offerBiometrics = false } })
+    ) {
+      Button("Use \(Biometrics.name)") {
+        store.offerBiometrics = false
+        Task { await store.setBiometricLock(true) }
+      }
+      Button("Not now", role: .cancel) {
+        store.offerBiometrics = false
+        UserDefaults.standard.set(true, forKey: "biometricOffered")
+      }
+    } message: {
+      Text(
+        "Unlock \(Theme.name) with \(Biometrics.name) so only you can open your classes. You can change this in Account."
+      )
     }
     .alert(
       "TIA TMS",
@@ -85,9 +112,18 @@ struct RootView: View {
         }
       }
     }
+    // Covers the app at launch until the lock window is up, and in the app switcher.
+    .overlay { if store.locked { LockView() } }
+    // UIKit's background notice arrives for every scene on iPad as well as iPhone.
+    .onReceive(
+      NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)
+    ) { _ in if store.user != nil { store.lock() } }
     .onChange(of: phase) { _, value in
+      if value == .background && store.user != nil { store.lock() }
       if value == .active && store.user != nil {
         Task {
+          if await store.enforceSessionLength() { return }
+          await store.promptUnlockIfNeeded()
           await store.refresh()
           await store.updateNotificationStatus()
         }
@@ -211,6 +247,18 @@ struct LoginView: View {
                 if !on { UserDefaults.standard.removeObject(forKey: "rememberedEmail") }
               }
 
+            HStack {
+              Text("Stay signed in").font(.subheadline)
+              Spacer()
+              Picker("Stay signed in", selection: $store.sessionDays) {
+                ForEach(SessionPolicy.choices, id: \.self) {
+                  Text(SessionPolicy.label($0)).tag($0)
+                }
+              }
+              .pickerStyle(.menu).tint(Theme.brand)
+              .accessibilityIdentifier("login-session-length")
+            }
+
             Button {
               Task { await primary() }
             } label: {
@@ -268,6 +316,8 @@ struct LoginView: View {
               Menu("Try a demo") {
                 Button("As a learner") { store.openDemo("learner") }
                 Button("As a trainer") { store.openDemo("trainer") }
+                Button("As a developer") { store.openDemo("developer") }
+                Button("As an admin") { store.openDemo("admin") }
               }.accessibilityIdentifier("demo")
               Link(
                 "Privacy policy",
@@ -296,9 +346,10 @@ struct LoginView: View {
       .scrollDismissesKeyboard(.interactively)
       .toolbar(.hidden, for: .navigationBar)
       .sheet(isPresented: $showAdmin) {
-        AdminSignInPage(appName: Theme.name, busy: googleBusy, error: adminError) { remember in
-          Task { await signInAsAdmin(remember: remember) }
-        }
+        AdminSignInPage(
+          appName: Theme.name, busy: googleBusy, error: adminError,
+          signIn: { remember in Task { await signInAsAdmin(remember: remember) } },
+          tryDemo: { store.openDemo("admin") })
       }
     }
   }

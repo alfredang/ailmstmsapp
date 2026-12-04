@@ -1,3 +1,13 @@
+# Current update — TIA TMS 1.1 build 14 (4 December 2026): Face ID, stay signed in, demo for every account type
+
+- **State: version 1.1, build 14, WAITING_FOR_REVIEW** (submission 01c5add9-20a5-42d4-bb61-cb6a6ae17df2; build14-submit.txt). Release type AFTER_APPROVAL: it goes live on approval.
+- Why: build 12 (submission e9e74414) was rejected on 4 Dec 2026, **Guideline 2.1(a) Information Needed** (iPad Air 11-inch M3): "a way to verify all app features and functionality for all account types … or a demonstration mode". The review notes quoted "Explore sample app" > "Learner demo" / "Trainer demo" (renamed "Try a demo" > "As a learner" / "As a trainer"), and the Admin and Developer account types added in build 12 had no demo.
+- Fix: "Try a demo" now offers Learner, Trainer, Developer and Admin; the Admin sign-in page has "No admin account? Try the admin demo". Review notes rewritten with the exact labels (review-notes-b14.txt); `submit_for_review.py` now checks every quoted label exists in the app.
+- New: Unlock with Face ID (Account > Sign-in & security, offered once after sign-in, passcode fallback; locks at launch and on background; lock window covers sheets). Stay signed in 1 / 3 / 7 / 30 days (default 30 = portal SESSION_TTL_DAYS; no backend change). NSFaceIDUsageDescription added.
+- Build 13 (Face ID only) was uploaded but superseded by 14 before submission. Build 14 delivery 8aeb8754-3411-404a-a24a-700788e763e1, VALID.
+- Tests: 28 per device (22 unit, 6 UI) passed on iPhone 17 Pro Max and iPad Pro 13 (iphone-tests-b14.txt, ipad-tests-b14.txt), incl. the Face ID lock (simulator Face ID enrolled and matched) and every demo account type.
+- Not verified: Face ID on a physical device; session expiry with a real account (covered by SessionPolicy unit tests).
+
 # Current update — TIA TMS 1.1 build 12 (25 November 2026): admin course runs, Switch role, more admins
 
 - **State: version 1.1, build 12, WAITING_FOR_REVIEW** (submission e9e74414-93cd-4a07-bcee-13c717d43273). Build 11's waiting submission 20f0b633 was canceled after build 12 was VALID; 1.1 has never been released, so the same version took the new build.

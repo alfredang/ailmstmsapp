@@ -3,6 +3,9 @@
 A SwiftUI iPhone and iPad app for [AI-LMS-TMS](https://github.com/alfredang/AI-LMS-TMS), restricted to registered learners and trainers of Tertiary Infotech Academy, with read-only Admin and Developer views for allow-listed staff.
 
 - Sign in with an email code or the portal password; Keychain session storage and server-side logout.
+- Stay signed in for 1, 3, 7 or 30 days (default 30, the portal's token lifetime), chosen on the sign-in screen or in Account > Sign-in & security. The app signs out at launch or on returning to the foreground once the time has passed.
+- Unlock with Face ID (Touch ID / Optic ID, passcode fallback): opt-in in Account, offered once after sign-in. The app locks at launch and whenever it goes to the background; the lock screen covers open sheets and the app-switcher snapshot.
+- Try a demo: Learner, Trainer, Developer and Admin, each with sample data and no account (also from Admin sign-in > "Try the admin demo").
 - Classes and a Singapore-time calendar, with Apple Calendar export.
 - Class page in the website's section order and names, laid out for the phone: a summary card (course code, run, class type and status, dates, venue with Google Maps, trainer, Join Google Meet / Zoom / Teams), then collapsible sections that start closed: Course Details (TSC, funding validity, hours), E-Attendance, SWDA Enrolment, Announcements, Courseware, Lesson, Course Feedback & TRAQOM Survey, Briefing on Assessment, Assessment, Assessment Summary Record, Assessment Grading and Post Course Feedback Summary.
 - Courseware for each class, in the website's names and order; PDFs (and Google files that export as PDF) open inside the app.
@@ -46,6 +49,7 @@ This repository contains the iOS app source only. Build output, App Store submis
 
 ## Release notes
 
+- **1.1 (14)**: Unlock with Face ID; stay signed in for 1, 3, 7 or 30 days; the demo now covers all four account types (Learner, Trainer, Developer, Admin), for App Review Guideline 2.1(a).
 - **1.1 (11)**: Signatures are drawn on the phone each time; trainer announcements with photos and files; Assessment Grading roster (WA/PP ticks, TRAQOM, assessor signing); certificates to view and download; class status on every class card; learner Support tab; trainer credential badges (ACLP, DDDPL, TAEPP), domain expertise and skill tags; developer funding validity with expiry alerts.
 - **1.1 (12)**: Admin sees every run of a course with its status and the trainer of confirmed runs; Switch role for every multi-role email.
 - **1.1 (10)**: Class page mirrors the website in a phone layout; assessment publishing, summary-record e-signing and the feedback summary; owner role switch; Admin and Developer views with WhatsApp a trainer.
